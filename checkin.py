@@ -1211,6 +1211,16 @@ class Report:
         return cls(Accounts(), error=error)
 
     @property
+    def all_failed(self) -> bool:
+        """是否存在账号且全部签到失败（无任何成功或重复签到）"""
+        if not self.entries:
+            return False
+        success = sum(1 for e in self.entries if e.result.code is CheckinStatus.SUCCESS)
+        repeat = sum(1 for e in self.entries if e.result.code is CheckinStatus.REPEAT)
+        failed = sum(1 for e in self.entries if e.result.code is CheckinStatus.FAILURE)
+        return success == 0 and repeat == 0 and failed > 0
+
+    @property
     def title(self) -> str:
         success = sum(1 for e in self.entries if e.result.code is CheckinStatus.SUCCESS)
         repeat = sum(1 for e in self.entries if e.result.code is CheckinStatus.REPEAT)
@@ -1400,6 +1410,9 @@ def main() -> None:
 
             logger.info(f"{LogEmoji.START} 步骤 3: 生成报告")
             logger.info(f"\n{LogEmoji.END} ========== 签到总结 ==========\n{report.title}\n{report.render()}")
+            if report.all_failed:
+                logger.error(f"{LogEmoji.ERROR} 所有账号均签到失败，以非零退出码结束以触发告警。")
+                exit_code = 1
 
     except Exception as e:  # noqa: BLE001 - 顶层兜底，保证仍能推送错误摘要
         logger.error(f"{LogEmoji.ERROR} 主程序执行过程中发生未预期的错误: {e}")
